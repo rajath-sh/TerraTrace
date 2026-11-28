@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {dayHours,nextHours,hours} from '../lib/climate';
+import {isolationScores} from '../lib/intelligence';
+import {canonical,makeReceipt,makeEnvironmentalReceipt,verifyReceipt} from '../lib/proof';
+const {data}=JSON.parse(fs.readFileSync('public/reference-data.json','utf8').replace(/^\uFEFF/,''));
+for(const d of data){const day=dayHours(d,1);assert.equal(day.length,24);assert.equal(day[0].label,'01:00');assert.equal(day[23].label,'00:00');assert.ok(day[0].time.slice(0,10)>d.weather.current.time.slice(0,10));assert.ok(nextHours(d).every(h=>h.time>=d.weather.current.time));assert.ok(day.every(h=>h.irradiance!==null&&h.solar!==null&&h.solar>=0));}
+const template=dayHours(data[0],1);
+const missingRadiation={...data[0],weather:{...data[0].weather,hourly:{...data[0].weather.hourly,global_tilted_irradiance:[null,...data[0].weather.hourly.global_tilted_irradiance.slice(1)]}}};assert.equal(hours(missingRadiation)[0].irradiance,null);assert.equal(hours(missingRadiation)[0].solar,null);
+const missingNextMidnight={...data[0],weather:{...data[0].weather,hourly:{...data[0].weather.hourly,time:data[0].weather.hourly.time.filter((t:string)=>t!==template[23].time)}}};assert.equal(dayHours(missingNextMidnight,1).length,23);
+assert.equal(canonical({b:1,a:{z:2,y:3}}),canonical({a:{y:3,z:2},b:1}));
+const identity={provider:'test',location:[0,0],time:'2026-10-08T12:00'};const r=await makeReceipt({observationIdentity:identity,value:12,unit:'W/m²'},identity);assert.equal((await verifyReceipt(r)).valid,true);
+for(const change of [{...r,payload:{...r.payload,value:13}},{...r,payload:{...r.payload,unit:'kW/m²'}},{...r,observationId:'0x'+'00'.repeat(32)}])assert.equal((await verifyReceipt(change)).valid,false);
+const snapshot=await makeEnvironmentalReceipt(data[0]);assert.equal((await verifyReceipt(snapshot)).valid,true);assert.equal('scenario' in snapshot.payload,false);assert.equal((snapshot.payload.observationIdentity as {version:string}).version,'environmental-observation-v1');
+const retrievedAgain=await makeEnvironmentalReceipt({...data[0],retrievedAt:'2026-10-08T23:59:00Z'});assert.equal(snapshot.observationId,retrievedAgain.observationId);
+const revised=await makeEnvironmentalReceipt({...data[0],weather:{...data[0].weather,current:{...data[0].weather.current,temperature_2m:99}}});assert.notEqual(snapshot.observationId,revised.observationId);
+await assert.rejects(()=>makeEnvironmentalReceipt({...data[0],air:null}),/Both sources/);
+const legacyIdentity={version:'solar-scenario-v2',scenarioDigest:'legacy-fixture'};const legacy=await makeReceipt({observationIdentity:legacyIdentity,scenario:{capacityKWp:5}},legacyIdentity);assert.equal((await verifyReceipt(legacy)).valid,true);
+const pts=Array.from({length:50},(_,i)=>[Math.sin(i)*.1,Math.cos(i)*.1]);pts.push([10,10]);const scores=isolationScores(pts);assert.ok(scores[50]>Math.max(...scores.slice(0,50)));assert.deepEqual(scores,isolationScores(pts));
+console.log('PASS: 8 real-data fixtures, local-day boundaries, future intervals, missing radiation, environmental snapshot identity, source revisions, legacy receipt compatibility, canonical hashing, tamper detection, reproducible ML outliers.');

@@ -1,0 +1,166 @@
+{
+  "compiler": "0.8.37+commit.f401782d.Emscripten.clang",
+  "abi": [
+    {
+      "inputs": [],
+      "stateMutability": "nonpayable",
+      "type": "constructor"
+    },
+    {
+      "inputs": [],
+      "name": "DigestAlreadyRecorded",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "EmptyIdentifier",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "InvalidURI",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "ObservationAlreadyRecorded",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "Unauthorized",
+      "type": "error"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "observationId",
+          "type": "bytes32"
+        },
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "digest",
+          "type": "bytes32"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "publisher",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "timestamp",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "string",
+          "name": "evidenceURI",
+          "type": "string"
+        }
+      ],
+      "name": "EvidenceRecorded",
+      "type": "event"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "name": "digestRecorded",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "name": "observationDigest",
+      "outputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "publisher",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "observationId",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "evidenceDigest",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "string",
+          "name": "evidenceURI",
+          "type": "string"
+        }
+      ],
+      "name": "record",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "name": "recordedAt",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    }
+  ],
+  "bytecode": "0x60a0604052348015600e575f5ffd5b50336080526080516103a46100315f395f818160d7015261013b01526103a45ff3fe608060405234801561000f575f5ffd5b5060043610610055575f3560e01c806302e0ab80146100595780630a6951b31461006e5780631c5142c3146100a55780638c72c54e146100d2578063bc23adb714610111575b5f5ffd5b61006c6100673660046102a6565b610130565b005b61009061007c366004610322565b60016020525f908152604090205460ff1681565b60405190151581526020015b60405180910390f35b6100c46100b3366004610322565b5f6020819052908152604090205481565b60405190815260200161009c565b6100f97f000000000000000000000000000000000000000000000000000000000000000081565b6040516001600160a01b03909116815260200161009c565b6100c461011f366004610322565b60026020525f908152604090205481565b336001600160a01b037f00000000000000000000000000000000000000000000000000000000000000001614610178576040516282b42960e81b815260040160405180910390fd5b831580610183575082155b156101a157604051630b44dc4f60e41b815260040160405180910390fd5b5f84815260208190526040902054156101cd57604051630e68d7db60e01b815260040160405180910390fd5b5f8381526001602052604090205460ff16156101fc576040516356c7ed2960e01b815260040160405180910390fd5b80158061020a575061080081115b1561022857604051633ba0191160e01b815260040160405180910390fd5b5f848152602081815260408083208690558583526001808352818420805460ff19169091179055868352600290915290819020429081905590513391859187917fbc1ce2b1b420fed69c0a48b2156a8ec262f70fc7de20c41994ab8357905ef6e591610298919088908890610339565b60405180910390a450505050565b5f5f5f5f606085870312156102b9575f5ffd5b8435935060208501359250604085013567ffffffffffffffff8111156102dd575f5ffd5b8501601f810187136102ed575f5ffd5b803567ffffffffffffffff811115610303575f5ffd5b876020828401011115610314575f5ffd5b949793965060200194505050565b5f60208284031215610332575f5ffd5b5035919050565b83815260406020820152816040820152818360608301375f818301606090810191909152601f909201601f191601019291505056fea2646970667358221220c7b12bb5a3107a24362328bc0a82936cc8fb2a2f64df4846375c271a52040b2364736f6c63430008250033"
+}
