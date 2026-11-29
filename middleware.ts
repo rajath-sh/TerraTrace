@@ -1,4 +1,4 @@
-import {NextResponse} from 'next/server';
+import {NextRequest, NextResponse} from 'next/server';
 
 const offlinePage = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>TerraTrace is offline</title>
@@ -7,7 +7,11 @@ const offlinePage = `<!doctype html>
 
 // Keep the application and its data intact while the owner has it stopped.
 // Explicit loopback-only preview lets us test local changes while hosting stays offline.
-export function middleware(request: Request) {
+export async function middleware(request: NextRequest) {
+  if (process.env.TERRATRACE_CLOUD === '1') {
+    const {cloudGate} = await import('./lib/cloud/gate');
+    return cloudGate(request);
+  }
   const hostname = new URL(request.url).hostname;
   if (process.env.TERRATRACE_LOCAL_PREVIEW === '1' && ['localhost', '127.0.0.1'].includes(hostname)) {
     return NextResponse.next();
@@ -22,4 +26,4 @@ export function middleware(request: Request) {
   });
 }
 
-export const config = {matcher: '/:path*'};
+export const config = {matcher: '/:path*', runtime: 'nodejs'};

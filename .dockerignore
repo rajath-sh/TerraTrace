@@ -1,0 +1,16 @@
+node_modules
+.next
+.vinext
+.git
+.env*
+*.pem
+*.tsbuildinfo
+dist
+out
+.wrangler
+.sites-runtime
+.openai
+.agents
+.codex
+work
+outputs

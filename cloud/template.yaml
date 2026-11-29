@@ -1,0 +1,215 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: TerraTrace HTTPS application, institution sign-in, and private workspace persistence
+Parameters:
+  ImageUri:
+    Type: String
+    AllowedPattern: '163742164222\.dkr\.ecr\.ap-south-1\.amazonaws\.com/terratrace-dev-app:[0-9]{14}-[a-f0-9]{8}'
+  DomainPrefix:
+    Type: String
+    AllowedValues: [terratrace-dev-163742164222-ap-south-1]
+    AllowedPattern: '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+  ReservedConcurrency:
+    Type: Number
+    Default: 0
+    MinValue: 0
+Conditions:
+  UseReservedConcurrency: !Not [!Equals [!Ref ReservedConcurrency, '0']]
+Resources:
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Ref AWS::StackName
+      ProtocolType: HTTP
+  Pool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolName: !Ref AWS::StackName
+      UserPoolTier: LITE
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      UsernameConfiguration:
+        CaseSensitive: false
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+  PoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: TerraTrace
+      UserPoolId: !Ref Pool
+      GenerateSecret: false
+      EnableTokenRevocation: true
+      PreventUserExistenceErrors: ENABLED
+      SupportedIdentityProviders: [COGNITO]
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid]
+      IdTokenValidity: 1
+      TokenValidityUnits:
+        IdToken: hours
+      CallbackURLs:
+        - !Sub https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}/api/auth/callback
+      LogoutURLs:
+        - !Sub https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}/
+  PoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Ref DomainPrefix
+      UserPoolId: !Ref Pool
+      ManagedLoginVersion: 1
+  Workspace:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: terratrace-dev-workspace-163742164222-ap-south-1
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins:
+              - !Sub https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}
+            AllowedMethods: [GET, PUT]
+            AllowedHeaders: [content-type, if-match, if-none-match]
+            ExposedHeaders: [ETag]
+            MaxAge: 300
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireOlderWorkspaceVersions
+            Status: Enabled
+            Prefix: workspaces/
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
+  Assets:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: terratrace-dev-assets-163742164222-ap-south-1
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins:
+              - !Sub https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}
+            AllowedMethods: [GET, HEAD]
+            ExposedHeaders: [ETag]
+            MaxAge: 300
+  AppLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}
+      RetentionInDays: 14
+  AppRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: terratrace-dev-app-runtime
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: WorkspaceAndLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion, s3:PutObject]
+                Resource: !Sub ${Workspace.Arn}/workspaces/*
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub ${Assets.Arn}/campus/study.json
+                  - !Sub ${Assets.Arn}/campus/osm-raw.json
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Workspace.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub ${AppLogs.Arn}
+  Application:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Ref AWS::StackName
+      PackageType: Image
+      Architectures: [x86_64]
+      Code:
+        ImageUri: !Ref ImageUri
+      Role: !GetAtt AppRole.Arn
+      MemorySize: 1536
+      Timeout: 29
+      ReservedConcurrentExecutions: !If [UseReservedConcurrency, !Ref ReservedConcurrency, !Ref AWS::NoValue]
+      Environment:
+        Variables:
+          TERRATRACE_CLOUD: '1'
+          TERRATRACE_ORIGIN: !Sub https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}
+          TERRATRACE_ASSETS_BUCKET: !Ref Assets
+          TERRATRACE_WORKSPACE_BUCKET: !Ref Workspace
+          TERRATRACE_USER_POOL: !Ref Pool
+          TERRATRACE_CLIENT_ID: !Ref PoolClient
+          TERRATRACE_COGNITO_URL: !Sub https://${DomainPrefix}.auth.${AWS::Region}.amazoncognito.com
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Application.Arn
+      PayloadFormatVersion: '2.0'
+      TimeoutInMillis: 30000
+  Route:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: $default
+      Target: !Sub integrations/${Integration}
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: [Route, InvokePermission]
+    Properties:
+      ApiId: !Ref Api
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 15
+        ThrottlingBurstLimit: 30
+  InvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Application
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/*
+
+Outputs:
+  AppUrl:
+    Value: !GetAtt Api.ApiEndpoint
+  UserPoolId:
+    Value: !Ref Pool
+  AssetsBucket:
+    Value: !Ref Assets
+  WorkspaceBucket:
+    Value: !Ref Workspace

@@ -9,6 +9,7 @@
     "install:ci": "node scripts/install-ci.mjs",
     "dev": "node scripts/run-framework.mjs dev",
     "build": "node scripts/run-framework.mjs build",
+    "build:aws": "node scripts/build-aws.mjs",
     "start": "node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 127.0.0.1 --inspector-port 0",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate",
@@ -25,10 +26,14 @@
     "test:showcase": "tsx tests/campus-showcase.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1179.0",
+    "@aws-sdk/s3-request-presigner": "3.1179.0",
     "@base-ui/react": "^1.7.0",
     "@hookform/resolvers": "^5.7.1",
     "@react-three/fiber": "^9.8.1",
     "@shadcn/react": "^0.3.0",
+    "amazon-cognito-identity-js": "6.3.22",
+    "aws-jwt-verify": "5.2.1",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "cmdk": "^1.1.1",
